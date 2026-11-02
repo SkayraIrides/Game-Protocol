@@ -49,7 +49,7 @@ fn setup() -> impl SceneList {
         @anchor()
         Transform::from_xyz(1.0 * 10.0, 0.0, 0.0)
         --
-        
+
         #Mass
         Mass {
             mass: 1.0
@@ -76,7 +76,6 @@ fn update_mass(
     anchors: Query<(&Transform, &Anchor), Without<Mass>>,
     time: Res<Time>,
 ) {
-
     // Helper lambda for calculating force
     let force = |pos: Vec3| {
         anchors

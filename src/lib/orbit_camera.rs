@@ -57,7 +57,7 @@ fn control_camera(
     for (controller, mut transform, children) in controllers.iter_mut() {
         // Panning
         let mut diff = Vec3::ZERO;
-        
+
         let pan = controller.pan_speed * time.delta_secs();
         if input.pressed(KeyCode::KeyW) {
             diff += Vec3::NEG_Z * pan;
@@ -75,9 +75,9 @@ fn control_camera(
         // Transform from local to world space
         diff = transform.local_x() * diff.x + transform.local_z() * diff.z;
         transform.translation += diff;
-        
+
         // Orbit
-        
+
         let rotate = 2.0 * PI * controller.rotate_speed * time.delta_secs();
         if input.pressed(KeyCode::KeyQ) {
             transform.rotate(Quat::from_axis_angle(Vec3::Y, -rotate));
@@ -85,7 +85,7 @@ fn control_camera(
         if input.pressed(KeyCode::KeyE) {
             transform.rotate(Quat::from_axis_angle(Vec3::Y, rotate));
         }
-        
+
         // Zoom
 
         let base = 1.0 + controller.zoom_speed;
