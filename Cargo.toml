@@ -5,6 +5,8 @@ edition = "2024"
 
 [dependencies]
 bevy = { version = "0.20.1", features = ["debug"] }
+oxicode = "0.2.6"
+uuid = "1.29.2"
 
 [lib]
 name="lib"

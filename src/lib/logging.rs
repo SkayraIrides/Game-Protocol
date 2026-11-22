@@ -16,10 +16,8 @@ impl ReplayLogPlugin {
         if log_interval == 0 {
             panic!("Log interval must be non-zero");
         }
-        Self {
-            log_interval
-        }
-    }    
+        Self { log_interval }
+    }
 }
 impl Default for ReplayLogPlugin {
     fn default() -> Self {
@@ -97,7 +95,10 @@ impl LogName {
 fn check_missing_lognames<C: Component>(
     entities: Populated<Entity, (With<LogMarker<C>>, Without<LogName>)>,
 ) {
-    warn_once!("{} entities have a LogMarker but have no LogName", entities.iter().len());
+    warn_once!(
+        "{} entities have a LogMarker but have no LogName",
+        entities.iter().len()
+    );
 }
 
 fn log_component<C: Component>(
@@ -107,7 +108,7 @@ fn log_component<C: Component>(
     time: Res<Time>,
     mut log_file: Local<Option<BufWriter<File>>>,
     mut counter: Local<u32>,
-    mut exit_reader: MessageReader<AppExit>
+    mut exit_reader: MessageReader<AppExit>,
 ) {
     // Create file if it does not exist
     let log = log_file.get_or_insert_with(|| {
@@ -144,15 +145,23 @@ fn log_component<C: Component>(
                     .as_millis()
             );
             if let Err(e) = result {
-                warn!("Writing to replay log file for component type {} failed, error: {}", std::any::type_name::<C>(), e);
+                warn!(
+                    "Writing to replay log file for component type {} failed, error: {}",
+                    std::any::type_name::<C>(),
+                    e
+                );
             }
         }
     }
-    
+
     // Flush logs if the app wants to exit
     if exit_reader.read().len() != 0 {
         if let Err(e) = log.flush() {
-            error!("Failed to properly flush log for component type {}, error {}", std::any::type_name::<C>(), e)
+            error!(
+                "Failed to properly flush log for component type {}, error {}",
+                std::any::type_name::<C>(),
+                e
+            )
         }
     }
 
