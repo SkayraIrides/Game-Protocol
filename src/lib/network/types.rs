@@ -74,12 +74,12 @@ pub(super) struct NetworkIDTracker {
 
 /// Contains information needed for approximation of remote state
 #[derive(Debug, Component)]
-pub struct SyncInfo<S: SyncGroup, Delta> {
+pub struct SyncInfo<S: SyncGroup, D: Delta<S>> {
     pub(super) prev_state: Option<S::Owned>,
-    pub(super) deltas: VecDeque<(f32, Delta)>,
+    pub(super) deltas: VecDeque<(f32, D)>,
     pub(super) remote: HashMap<PeerID, (S::Owned, f32)>,
 }
-impl<S: SyncGroup, Delta> SyncInfo<S, Delta> {
+impl<S: SyncGroup, D: Delta<S>> SyncInfo<S, D> {
     pub fn new() -> Self {
         SyncInfo {
             prev_state: None,
@@ -89,11 +89,15 @@ impl<S: SyncGroup, Delta> SyncInfo<S, Delta> {
     }
 }
 
+pub trait Delta<S: SyncGroup>: Send + Sync + 'static {
+
+}
+
 /// Used to mark that an entity has components in SyncGroup to be synced via the NetworkForm
 #[derive(Debug, Component)]
 pub struct SyncMarker<S: SyncGroup, N: NetworkForm<S>> {
     _s: PhantomData<S>,
-    _n: PhantomData<N>
+    _n: PhantomData<N>,
 }
 
 /// The socket used for synchronization
@@ -162,9 +166,11 @@ pub(super) enum NetworkMessage {
     JoinResponse(Vec<SocketAddr>),
 }
 
+/// Struct containing a newly received sync snapshot and from whom
 #[derive(Debug, Message, Deref, DerefMut)]
 pub(super) struct IncomingSyncMessage(pub(super) (SyncSnapshot, PeerID));
 
+// Wrapper around a sync snapshot to be sent over the network
 #[derive(Debug, Message, Deref, DerefMut)]
 pub(super) struct OutgoingSyncMessage(pub(super) SyncSnapshot);
 
@@ -178,7 +184,7 @@ impl OutgoingPeerRequest {
     }
 }
 
-/// Stores the type id of a type
+/// Associates a generic SyncGroup to an ID
 #[derive(Debug, Resource, Deref)]
 pub(super) struct SyncGroupIdFilter<G: SyncGroup> {
     #[deref]

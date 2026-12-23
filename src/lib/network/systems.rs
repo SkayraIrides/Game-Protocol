@@ -10,6 +10,7 @@ use uuid::Uuid;
 use super::packet_handlers::*;
 use super::types::*;
 
+/// Register a new network entity (eiter a new entity or one newly promoted to network entity) so that it is known
 pub(super) fn update_id_tracker_add(
     entities: Query<(Entity, &NetworkID), Added<NetworkID>>,
     mut tracker: ResMut<NetworkIDTracker>,
@@ -19,10 +20,13 @@ pub(super) fn update_id_tracker_add(
     }
 }
 
+/// Update the tick counter
 pub(super) fn update_tick_counter(mut counter: ResMut<TickCounter>) {
     **counter += 1;
 }
 
+
+/// Reads packets from the socket
 pub(super) fn read_packets(
     id: Res<PeerID>,
     socket: Res<SyncSocket>,
@@ -30,7 +34,7 @@ pub(super) fn read_packets(
     mut sync_writer: MessageWriter<IncomingSyncMessage>,
     mut peer_writer: MessageWriter<OutgoingPeerRequest>,
 ) {
-    const BUF_SIZE: usize = 1024;
+    const BUF_SIZE: usize = 1500;
     let mut buf = [0; BUF_SIZE];
 
     loop {
@@ -96,6 +100,7 @@ pub(super) fn read_packets(
     }
 }
 
+
 pub(super) fn send_packets(
     id: Res<PeerID>,
     time: Res<Time>,
@@ -107,6 +112,7 @@ pub(super) fn send_packets(
 
     // Batch updates in the future
     // Requires support from packet structure
+    // Sequence numbers and acks not yet implemented
     for message in reader.read() {
         let packet = Packet {
             send_peer_id: id.into_bytes(),
@@ -177,12 +183,12 @@ pub(super) fn send_peer_request(
 }
 
 /// Decodes an incoming sync snapshot, calculates the remote estimate, and stores it for future use
-pub(super) fn decode_packet<S: SyncGroup, N: NetworkForm<S>, Delta: Send + Sync + 'static>(
+pub(super) fn decode_packet<S: SyncGroup, N: NetworkForm<S>, D: Delta<S>>(
     id: Res<PeerID>,
     filter: Res<SyncGroupIdFilter<S>>,
     mut reader: MessageReader<IncomingSyncMessage>,
-    mut entities: Query<&mut SyncInfo<S, Delta>, (With<NetworkID>, With<SyncMarker<S, N>>)>,
-    delta_funcs: Res<DeltaFunctions<S, Delta>>,
+    mut entities: Query<&mut SyncInfo<S, D>, (With<NetworkID>, With<SyncMarker<S, N>>)>,
+    delta_funcs: Res<DeltaFunctions<S, D>>,
     tracker: Res<NetworkIDTracker>,
 ) {
     for IncomingSyncMessage((msg, peer)) in reader.read() {
@@ -232,10 +238,11 @@ pub(super) fn update_net_sync<S: SyncGroup, N: NetworkForm<S>>(
     filter: Res<SyncGroupIdFilter<S>>,
     mut writer: MessageWriter<OutgoingSyncMessage>,
     time: Res<Time>,
-    entities: Query<(S::Fetch, &NetworkID), With<SyncMarker<S, N>>>,
+    entities: Query<(S, &NetworkID), With<SyncMarker<S, N>>>,
 ) {
     for (components, net_id) in entities.iter() {
-        let Ok(blob) = oxicode::encode_to_vec::<N>(&S::owned_from_fetch_item(&components).into()) else {
+        let Ok(blob) = oxicode::encode_to_vec::<N>(&S::owned_from_readonlyitem(components).into())
+        else {
             /*warn!(
                 "{}: Could not encode type to blob, component {:?}",
                 *id, components
@@ -270,9 +277,9 @@ pub(super) fn detect_invalid_sync_id(
 }
 
 /// Update remote estimates from local deltas
-pub(super) fn update_deltas<S: SyncGroup, Delta: Send + Sync + 'static>(
-    mut entities: Query<(S::Fetch, &mut SyncInfo<S, Delta>), With<NetworkID>>,
-    delta_funcs: Res<DeltaFunctions<S, Delta>>,
+pub(super) fn update_deltas<S: SyncGroup, D: Delta<S>>(
+    mut entities: Query<(S, &mut SyncInfo<S, D>), With<NetworkID>>,
+    delta_funcs: Res<DeltaFunctions<S, D>>,
     time: Res<Time>,
 ) {
     for (components, mut sync) in entities.iter_mut() {
@@ -292,12 +299,12 @@ pub(super) fn update_deltas<S: SyncGroup, Delta: Send + Sync + 'static>(
                 sync.deltas.pop_front();
             };
         }
-        sync.prev_state = Some(S::owned_from_fetch_item(&components));
+        sync.prev_state = Some(S::owned_from_item(components));
     }
 }
 
 #[derive(Resource)]
 pub struct DeltaFunctions<S: SyncGroup, Delta> {
-    subtract: Box<dyn Send + Sync + Fn(&S::Owned, &<S::Fetch as QueryData>::Item<'_, '_>) -> Delta>,
+    subtract: Box<dyn Send + Sync + Fn(&S::Owned, &<S as QueryData>::Item<'_, '_>) -> Delta>,
     add: Box<dyn Send + Sync + Fn(&mut S::Owned, &Delta)>,
 }

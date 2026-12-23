@@ -5,8 +5,10 @@ use std::{
 
 use bevy::{
     ecs::{
-        component::Mutable, query::{IterQueryData, QueryData, ReadOnlyQueryData},
-    }, prelude::*,
+        component::Mutable,
+        query::{IterQueryData, QueryData, ReadOnlyQueryData},
+    },
+    prelude::*,
 };
 
 pub mod types;
@@ -30,75 +32,99 @@ impl<C> NetworkComponent for C where
 
 /// Groups of components sent over the network alongside each other
 /// Allows for syncing multiple components like a RigidBody and Transform in an energy preserving way
-pub trait SyncGroup: Send + Sync + Clone + 'static
-where
-    //for<'w, 's> Self::Fetch: QueryData<Item<'w, 's> = Self::Fetch>,
-    //for<'s> Self::Fetch: QueryData<Item<'static, 's> = Self::Fetch>,
-    //for<'s> Self::FetchMut: QueryData<Item<'static, 's> = Self::FetchMut>,
+pub trait SyncGroup: Send + Sync + Clone + 'static + QueryData + IterQueryData
+//for<'w, 's> Self::Fetch: QueryData<Item<'w, 's> = Self::Fetch>,
+//for<'s> Self::Fetch: QueryData<Item<'static, 's> = Self::Fetch>,
+//for<'s> Self::FetchMut: QueryData<Item<'static, 's> = Self::FetchMut>,
 {
-    type Fetch: QueryData + IterQueryData + ReadOnlyQueryData + Send + Sync + 'static;
-    type FetchMut: QueryData + IterQueryData + Send + Sync + 'static;
+    type ReadOnlyItem<'w, 's>;
     type Owned: Send + Sync;
-
-    fn owned_from_fetch_item(item: &<Self::Fetch as QueryData>::Item::<'_, '_>) -> Self::Owned;
+    
+    fn owned_from_readonlyitem(item: <<Self as QueryData>::ReadOnly as QueryData>::Item<'_, '_>) -> Self::Owned;
+    fn owned_from_item(item: <Self as QueryData>::Item<'_, '_>) -> Self::Owned;
 }
-impl<T0> SyncGroup for (T0,)
+impl<T0> SyncGroup for (&'static T0,)
 where
     T0: NetworkComponent,
 {
-    type Fetch = Ref<'static, T0>;
-    type FetchMut = Mut<'static, T0>;
-    type Owned =  T0;
+    type ReadOnlyItem<'w, 's> = <<Self as QueryData>::ReadOnly as QueryData>::Item<'w, 's>;
+    type Owned = T0;
 
-    fn owned_from_fetch_item(item: &<Self::Fetch as QueryData>::Item::<'_, '_>) -> Self::Owned {
-        let t0 = *item;
+    fn owned_from_readonlyitem(item: Self::ReadOnlyItem<'_, '_>) -> Self::Owned {
+        let (t0,) = item;
+        (*t0).clone()
+    }
+    
+    fn owned_from_item(item: <Self as QueryData>::Item<'_, '_>) -> Self::Owned {
+        let (t0,) = item;
         (*t0).clone()
     }
 }
-impl<T0, T1> SyncGroup for (T0, T1)
+impl<T0, T1> SyncGroup for (&'static T0, &'static T1)
 where
     T0: NetworkComponent,
     T1: NetworkComponent,
 {
-    type Fetch = (Ref<'static, T0>, Ref<'static, T1>);
-    type FetchMut = (Mut<'static,T0>, Mut<'static, T1>);
+    type ReadOnlyItem<'w, 's> = <<Self as QueryData>::ReadOnly as QueryData>::Item<'w, 's>;
     type Owned = (T0, T1);
 
-    fn owned_from_fetch_item(item: &<Self::Fetch as QueryData>::Item::<'_, '_>) -> Self::Owned {
-        let (t0, t1) = *item;
+    fn owned_from_readonlyitem(item: Self::ReadOnlyItem<'_, '_>) -> Self::Owned {
+        let (t0, t1) = item;
+        ((*t0).clone(), (*t1).clone())
+    }
+    
+    fn owned_from_item(item: <Self as QueryData>::Item<'_, '_>) -> Self::Owned {
+        let (t0, t1) = item;
         ((*t0).clone(), (*t1).clone())
     }
 }
-impl<T0, T1, T2> SyncGroup for (T0, T1, T2)
+impl<T0, T1, T2> SyncGroup for (&'static T0, &'static T1, &'static T2)
 where
     T0: NetworkComponent,
     T1: NetworkComponent,
     T2: NetworkComponent,
 {
-    type Fetch = (Ref<'static, T0>, Ref<'static, T1>, Ref<'static, T2>);
-    type FetchMut = (Mut<'static, T0>, Mut<'static, T1>, Mut<'static, T2>);
+    type ReadOnlyItem<'w, 's> = <<Self as QueryData>::ReadOnly as QueryData>::Item<'w, 's>;
     type Owned = (T0, T1, T2);
 
-    fn owned_from_fetch_item(item: &<Self::Fetch as QueryData>::Item::<'_, '_>) -> Self::Owned {
-        let (t0, t1, t2) = *item;
+    fn owned_from_readonlyitem(item: Self::ReadOnlyItem<'_, '_>) -> Self::Owned {
+        let (t0, t1, t2) = item;
+        ((*t0).clone(), (*t1).clone(), (*t2).clone())
+    }
+    
+    fn owned_from_item(item: <Self as QueryData>::Item<'_, '_>) -> Self::Owned {
+        let (t0, t1, t2) = item;
         ((*t0).clone(), (*t1).clone(), (*t2).clone())
     }
 }
-impl<T0, T1, T2, T3> SyncGroup for (T0, T1, T2, T3)
+impl<T0, T1, T2, T3> SyncGroup for (&'static T0, &'static T1, &'static T2, &'static T3)
 where
     T0: NetworkComponent,
     T1: NetworkComponent,
     T2: NetworkComponent,
     T3: NetworkComponent,
 {
-    type Fetch = (Ref<'static, T0>, Ref<'static, T1>, Ref<'static, T2>, Ref<'static, T3>);
-    type FetchMut = (Mut<'static, T0>, Mut<'static, T1>, Mut<'static, T2>, Mut<'static, T3>);
+    type ReadOnlyItem<'w, 's> = <<Self as QueryData>::ReadOnly as QueryData>::Item<'w, 's>;
     type Owned = (T0, T1, T2, T3);
 
-    fn owned_from_fetch_item(item: &<Self::Fetch as QueryData>::Item::<'_, '_>) -> Self::Owned {
-        let (t0, t1, t2, t3) = *item;
+    fn owned_from_readonlyitem(item: Self::ReadOnlyItem<'_, '_>) -> Self::Owned {
+        let (t0, t1, t2, t3) = item;
         ((*t0).clone(), (*t1).clone(), (*t2).clone(), (*t3).clone())
     }
+    
+    fn owned_from_item(item: <Self as QueryData>::Item<'_, '_>) -> Self::Owned {
+        let (t0, t1, t2, t3) = item;
+        ((*t0).clone(), (*t1).clone(), (*t2).clone(), (*t3).clone())
+    }
+}
+
+trait QueryDataAlias: SyncGroup {
+    type ReadOnlyItem<'w, 's>;
+}
+
+impl<T: SyncGroup> QueryDataAlias for T {
+    type ReadOnlyItem<'w, 's> =
+        <<T as QueryData>::ReadOnly as QueryData>::Item<'w, 's>;
 }
 
 /// Trait for the representation of a component which is actually senc across the network
@@ -173,21 +199,22 @@ fn next_type_id() -> u8 {
 }
 
 pub trait NetworkAppExt {
-    fn register_network_component<S: SyncGroup, N: NetworkForm<S>, Delta: Send + Sync + 'static>(&mut self) -> &mut Self;
+    fn register_network_component<S: SyncGroup, N: NetworkForm<S>, D: Delta<S>>(
+        &mut self,
+    ) -> &mut Self;
 }
 impl NetworkAppExt for App {
-    fn register_network_component<S: SyncGroup, N: NetworkForm<S>, Delta: Send + Sync + 'static>(&mut self) -> &mut Self {
-        self.add_systems(PostUpdate, decode_packet::<S, N, Delta>)
+    fn register_network_component<S: SyncGroup, N: NetworkForm<S>, D: Delta<S>>(
+        &mut self,
+    ) -> &mut Self {
+        self.add_systems(PostUpdate, decode_packet::<S, N, D>)
             .add_systems(
                 FixedUpdate,
-                update_net_sync::<S, N>
-                /*.run_if(|counter: Res<TickCounter>, args: Res<NetArgs>| {
-                    counter.0 % args.sync_interval == 0
-                })*/,
+                update_net_sync::<S, N>, /*.run_if(|counter: Res<TickCounter>, args: Res<NetArgs>| {
+                                             counter.0 % args.sync_interval == 0
+                                         })*/
             )
-            .add_systems(
-                FixedPostUpdate, update_deltas::<S, Delta>,
-            )
+            .add_systems(FixedPostUpdate, update_deltas::<S, D>)
             .insert_resource(SyncGroupIdFilter::<S>::new(next_type_id()))
     }
 }
